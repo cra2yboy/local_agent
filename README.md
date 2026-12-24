@@ -34,6 +34,7 @@ local_agent/
 │   ├── bench_p16.sh                # 16 槽统一 KV 池真并发对比脚本（开/关 DFlash-2）
 │   ├── bench_p4_p8.sh              # 4 路与 8 路 Subagent 并发缩放对比脚本
 │   ├── bench_quality.py            # GSM8K / MMLU-Pro / HumanEval / 32K NIAH 精度评测脚本
+│   ├── bench_high_vs_hy4.py        # 严格单请求 high 档全基准评测脚本（含 Cold/Warm TTFT 与 TPS）
 │   ├── run_quality_suite.sh        # Stage A (PPL/KLD) + Stage B (6套配置端到端基准) 自动化评测套件
 │   └── gpu_reservation.py          # 可选显存预留工具
 ├── colab/
