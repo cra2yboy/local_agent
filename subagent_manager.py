@@ -39,11 +39,11 @@ class SubagentManager:
         base_registry: ToolRegistry,
         session_store: SessionStore,
         *,
-        max_concurrency: int = 16,
-        subagent_context_tokens: int = 65_536,
+        max_concurrency: int = 8,
+        subagent_context_tokens: int = 262_144,
         max_tokens: int = 2_048,
     ) -> None:
-        self.max_concurrency = min(16, max(1, max_concurrency))
+        self.max_concurrency = min(8, max(1, max_concurrency))
         self.subagent_context_tokens = max(1, subagent_context_tokens)
         self.max_tokens = max(1, max_tokens)
         self.llm_client = llm_client

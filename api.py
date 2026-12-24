@@ -46,17 +46,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--context-tokens",
         type=int,
-        default=int(os.getenv("AGENT_CONTEXT_TOKENS", "262144")),
+        default=int(os.getenv("AGENT_CONTEXT_TOKENS", "524288")),
     )
     parser.add_argument(
         "--subagent-concurrency",
         type=int,
-        default=int(os.getenv("SUBAGENT_CONCURRENCY", "16")),
+        default=int(os.getenv("SUBAGENT_CONCURRENCY", "8")),
     )
     parser.add_argument(
         "--subagent-context-tokens",
         type=int,
-        default=int(os.getenv("SUBAGENT_CONTEXT_TOKENS", "65536")),
+        default=int(os.getenv("SUBAGENT_CONTEXT_TOKENS", "262144")),
     )
     parser.add_argument("--enable-subagents", action="store_true", help="开启子代理调度工具")
     parser.add_argument("--no-subagents", action="store_true", help=argparse.SUPPRESS)

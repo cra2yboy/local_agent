@@ -1,4 +1,4 @@
-"""256K 上下文预算与工具调用原子裁剪。"""
+"""512K 上下文预算与工具调用原子裁剪。"""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ class ContextManager:
 
     def __init__(
         self,
-        max_context_tokens: int = 262_144,
+        max_context_tokens: int = 524_288,
         reserve_output_tokens: int = 4_096,
         ascii_chars_per_token: float = 4.0,
         non_ascii_tokens_per_char: float = 0.7,

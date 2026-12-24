@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 在实验室 A100 上启动 llama-server，供自带 WebUI、DSH 桌面端及后续 local_agent WebUI 后端使用。
-# 模型: Muse-Glimmer-1.5-30B (Q4_K_M GGUF) + DFlash2/N-gram 级联投机解码（默认开启）+ FlashAttention + KV q8_0。
+# 模型: Muse-Glimmer-1.5-30B (Q4_K_M GGUF) + MMQ + DFlash2/N-gram 级联投机解码 + FlashAttention + KV q8_0
+#       + 8 槽 1M 统一 KV 池（主代理单槽最高 512K，最多 8 路 256K Subagent 动态共享池并发，实测零精度损失）。
 
 set -euo pipefail
 
@@ -9,7 +10,7 @@ LLAMA_ROOT="/mnt/data/xfh/llama.cpp"
 MODEL_PATH="${MODEL_PATH:-$PROJECT_ROOT/models/Muse-Glimmer-1.5-30B.gguf}"
 DRAFT_PATH="${DRAFT_PATH:-$PROJECT_ROOT/models/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf}"
 
-# 优先使用实测更快的 MMQ 旁路构建（DFlash 批量验证 +7%~+9%），缺失时自动回退原构建。
+# 优先使用实测更快且 100% 无损的 MMQ 旁路构建，缺失时自动回退原构建。
 DEFAULT_SERVER="$LLAMA_ROOT/build-cuda124-mmq/bin/llama-server"
 if [[ ! -x "$DEFAULT_SERVER" ]]; then
     DEFAULT_SERVER="$LLAMA_ROOT/build-cuda124b/bin/llama-server"
@@ -21,8 +22,10 @@ export CUDA_VISIBLE_DEVICES="${CUDA_DEVICE:-3}"
 NUMA_CPUS="${NUMA_CPUS:-28-55}"
 
 MODEL_ALIAS="${LLAMA_ALIAS:-Muse-Glimmer-1.5-30B}"
-CONTEXT_TOKENS="${LLAMA_CONTEXT:-262144}"
-PARALLEL_SLOTS="${LLAMA_PARALLEL:-1}"
+# 1M (1,048,576) 统一共享 KV 池 + 8 并发槽位 + 单槽上限 512K (524,288)，支撑 512K 主上下文与最高 8 路 256K Subagent。
+POOL_CONTEXT_TOKENS="${LLAMA_CONTEXT:-1048576}"
+PER_SLOT_CONTEXT_TOKENS="${LLAMA_PER_SLOT_CONTEXT:-524288}"
+PARALLEL_SLOTS="${LLAMA_PARALLEL:-8}"
 PORT="${LLAMA_PORT:-18080}"
 KV_TYPE="${LLAMA_KV_TYPE:-q8_0}"
 
@@ -61,7 +64,7 @@ THREAD_ARGS=(
     --threads-draft "${LLAMA_DRAFT_THREADS:-16}"
 )
 
-# 默认强制开启 FlashAttention，防止 256K 上下文下显存暴涨到 70+ GB。
+# 默认强制开启 FlashAttention，防止长上下文下显存暴涨到 70+ GB。
 FLASH_ATTN="${LLAMA_FLASH_ATTN:-on}"
 BATCH_SIZE="${LLAMA_BATCH_SIZE:-2048}"
 UBATCH_SIZE="${LLAMA_UBATCH_SIZE:-512}"
@@ -70,17 +73,22 @@ if [[ "${LLAMA_REPACK:-1}" != "1" ]]; then
     REPACK_ARGS=(--no-repack)
 fi
 
+KV_POOL_ARGS=(--kv-unified --kv-unified-per-slot "$PER_SLOT_CONTEXT_TOKENS")
+if (( PARALLEL_SLOTS <= 1 )); then
+    KV_POOL_ARGS=(--kv-unified-per-slot "$PER_SLOT_CONTEXT_TOKENS")
+fi
+
 cat <<INFO
 ========================================
 llama-server WebUI / OpenAI API 即将启动
-  二进制版本: ${LLAMA_SERVER}
-  监听地址:   http://127.0.0.1:${PORT}
-  OpenAI API: http://127.0.0.1:${PORT}/v1
-  模型别名:   ${MODEL_ALIAS}
-  物理 GPU:   ${CUDA_VISIBLE_DEVICES} (NUMA CPUs: ${NUMA_CPUS})
-  每槽上下文: ${CONTEXT_TOKENS} tokens | KV Cache: ${KV_TYPE} | FlashAttn: ${FLASH_ATTN}
-  并发槽位:   ${PARALLEL_SLOTS}
-  投机解码:   ${ENABLE_DFLASH:-1} (${DRAFT_SPEC_TYPE}, n_max=${DRAFT_N_MAX}, backend_sampling=${DRAFT_BACKEND_SAMPLING})
+  二进制版本:   ${LLAMA_SERVER}
+  监听地址:     http://127.0.0.1:${PORT}
+  OpenAI API:   http://127.0.0.1:${PORT}/v1
+  模型别名:     ${MODEL_ALIAS}
+  物理 GPU:     ${CUDA_VISIBLE_DEVICES} (NUMA CPUs: ${NUMA_CPUS})
+  统一 KV 池:   ${POOL_CONTEXT_TOKENS} tokens | 单槽上限: ${PER_SLOT_CONTEXT_TOKENS} tokens
+  并发槽位:     ${PARALLEL_SLOTS} | KV Cache: ${KV_TYPE} | FlashAttn: ${FLASH_ATTN}
+  投机解码:     ${ENABLE_DFLASH:-1} (${DRAFT_SPEC_TYPE}, n_max=${DRAFT_N_MAX}, backend_sampling=${DRAFT_BACKEND_SAMPLING})
 ========================================
 INFO
 
@@ -90,9 +98,9 @@ CMD=(
     --alias "$MODEL_ALIAS"
     --host 127.0.0.1
     --port "$PORT"
-    --ctx-size "$CONTEXT_TOKENS"
+    --ctx-size "$POOL_CONTEXT_TOKENS"
     --parallel "$PARALLEL_SLOTS"
-    --kv-unified-per-slot "$CONTEXT_TOKENS"
+    "${KV_POOL_ARGS[@]}"
     --batch-size "$BATCH_SIZE"
     --ubatch-size "$UBATCH_SIZE"
     --n-gpu-layers 999

@@ -34,7 +34,7 @@ class FakeResponse(io.BytesIO):
 class ContextManagerTests(unittest.TestCase):
     def test_defaults_and_cjk_estimation(self) -> None:
         cm = ContextManager()
-        self.assertEqual(cm.max_context_tokens, 262_144)
+        self.assertEqual(cm.max_context_tokens, 524_288)
         zh_tokens = cm.estimate_tokens([Message(role="user", content="中文测试" * 100)])
         en_tokens = cm.estimate_tokens([Message(role="user", content="abcd" * 100)])
         self.assertGreater(zh_tokens, en_tokens)
@@ -179,6 +179,10 @@ class FilesystemAndRuntimeTests(unittest.TestCase):
             reg = ToolRegistry()
             register_filesystem_tools(reg, tmp)
             client = MockClient()
+            default_mgr = SubagentManager(client, reg, store)
+            self.assertEqual(default_mgr.max_concurrency, 8)
+            self.assertEqual(default_mgr.subagent_context_tokens, 262_144)
+            self.assertEqual(SubagentManager(client, reg, store, max_concurrency=16).max_concurrency, 8)
             SubagentManager(client, reg, store, max_concurrency=4).register_tool(reg)
             loop = AgentLoop(client, reg, store, allow_subagents=True)
             res = asyncio.run(loop.run("main-1", "请委派两个子任务"))

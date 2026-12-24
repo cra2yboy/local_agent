@@ -98,10 +98,11 @@
 > 2. **4 路与 8 路甜点拐点**：在 **8 路** 并发时，带 DFlash2/N-gram 的聚合吞吐（**174.5 t/s** / 含 PP **696.3 t/s**）就已接近 16 路拐点，且每路仍能保持 **53–61 t/s** 的流畅输出（Max 首字 **4.9–5.7 s**）；**4 路** 时每路更可达 **75–105 t/s**（Max 首字仅 **2.26–2.69 s**）。
 > 3. **兼顾单人极速 + 4/8/16 路全档并发的最优全能配置**：`--parallel 16 --ctx-size 524288 --kv-unified --kv-unified-per-slot 262144` + `DFlash2/N-gram` —— 显存仅增 **3.6 GB**，向下完全兼容 1 / 4 / 8 路高速表现，同时爆发 16 路子代理时不排队。
 
-## 5. 线上固化配置（已写入 `start_desktop.sh`）
+## 5. 线上固化配置（已写入 `start_desktop.sh`，8 槽 1M 统一池 / 单槽 512K 全能档）
 
 - **默认二进制**：`/mnt/data/xfh/llama.cpp/build-cuda124-mmq/bin/llama-server`
 - **默认 GPU / NUMA**：`CUDA_VISIBLE_DEVICES=3` + `taskset -c 28-55`
-- **默认上下文 / 注意力 / KV**：`--ctx-size 262144 --parallel 1 --flash-attn on -ctk q8_0 -ctv q8_0`（实测净显存 **20,388 MiB / 19.9 GiB**）
+- **默认上下文 / 并发槽位 / 注意力 / KV**：`--ctx-size 1048576 --parallel 8 --kv-unified --kv-unified-per-slot 524288 --flash-attn on -ctk q8_0 -ctv q8_0`（实测净显存 **27,846 MiB / 27.2 GiB**；单人主代理满血 **512K**，最高 **8 路 256K** Subagent 共享 **1M** 统一 KV 池）
 - **默认投机解码**：`--spec-type draft-dflash2,ngram-mod,ngram-map-k4v --spec-draft-n-max 7 --spec-draft-backend-sampling`
-- **防抢占显存占位**：`scripts/gpu_reservation.py --mib 38000`（实测 **38,416 MiB**，与 `llama-server` 合计 **58,897 MiB ≈ 59 GB / 80 GB**，0% 算力开销）
+- **防抢占显存占位**：`scripts/gpu_reservation.py --mib 31654`（实测 **32,070 MiB**，与 `llama-server` 合计 **60,009 MiB ≈ 60.0 GB / 80 GB**，0% 算力开销）
+- **精度无损认证**：详见 `QUALITY_EVAL.md`（164 题 GSM8K/MMLU-Pro/HumanEval/32K-NIAH 四项均分 **96.58%**，优于基线 `96.17%`，零系统性掉分）

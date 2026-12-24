@@ -5,7 +5,7 @@
 ## 演进路线
 
 1. **当前阶段（主力可用）**：在实验室 4 号 A100 启动 `llama-server`（端口 `18080`，模型别名 `Muse-Glimmer-1.5-30B`），通过 Mac 常驻自愈 SSH 隧道在任意地点使用 **自带 WebUI 或 DSH 桌面端**。
-2. **下一阶段（自研 WebUI）**：基于本仓库的 `local_agent` 运行时（工具调用、SQLite 会话、256K 上下文裁剪、受限并发子代理）开发独立 WebUI（预留本地隧道端口 `18081`），逐步取代自带的 DSH 桌面端。
+2. **下一阶段（自研 WebUI）**：基于本仓库的 `local_agent` 运行时（工具调用、SQLite 会话、512K 主上下文裁剪、最高 8 路 256K 并发子代理）开发独立 WebUI（预留本地隧道端口 `18081`），逐步取代自带的 DSH 桌面端。
 
 ## 目录结构
 
@@ -14,15 +14,15 @@ local_agent/
 ├── api.py                          # CLI 入口（后续复用核心构建 WebUI 后端）
 ├── agent_loop.py                   # 异步非阻塞 Agent 主循环
 ├── llm_client.py                   # llama-server OpenAI 兼容流式客户端（含 reasoning_content）
-├── context_manager.py              # 256K 中英文混合估算 + 工具调用原子裁剪
+├── context_manager.py              # 512K 中英文混合估算 + 工具调用原子裁剪
 ├── session_store.py                # SQLite (WAL 模式) 会话与事件存储
-├── subagent_manager.py             # 受限并发子代理调度器
+├── subagent_manager.py             # 受限并发子代理调度器（默认最高 8 路，单路 256K）
 ├── tool_registry.py                # 工具注册、校验与高风险确认机制
 ├── models.py                       # 统一消息、工具调用与事件数据结构
 ├── tools/
 │   ├── filesystem.py               # 工作目录内 list_dir / search_text / read_file / write_file
 │   └── shell.py                    # 强制确认的 shell 命令工具
-├── start_desktop.sh                # 实验室服务器 llama-server 启动脚本 (默认 GPU 3, :18080, MMQ + DFlash2/N-gram + FA + KV q8_0)
+├── start_desktop.sh                # 实验室服务器 llama-server 启动脚本 (GPU 3, :18080, MMQ + DFlash2/N-gram + FA + KV q8_0 + 8槽1M池/单槽512K)
 ├── THROUGHPUT_STATUS.md            # A100 80GB 实测吞吐、首字延迟与并发缩放记录
 ├── QUALITY_EVAL.md                 # 各优化方案 PPL/KLD 无损性验证与标准基准 (GSM8K/MMLU-Pro/HumanEval/NIAH) 跑分报告
 ├── start_lab_agent_desktop.command # Mac 一键启动服务器模型并打开 WebUI
