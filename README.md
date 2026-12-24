@@ -23,7 +23,8 @@ local_agent/
 │   ├── filesystem.py               # 工作目录内 list_dir / search_text / read_file / write_file
 │   └── shell.py                    # 强制确认的 shell 命令工具
 ├── start_desktop.sh                # 实验室服务器 llama-server 启动脚本 (默认 GPU 3, :18080, MMQ + DFlash2/N-gram + FA + KV q8_0)
-├── THROUGHPUT_STATUS.md            # A100 80GB 实测吞吐对比与线上固化配置记录
+├── THROUGHPUT_STATUS.md            # A100 80GB 实测吞吐、首字延迟与并发缩放记录
+├── QUALITY_EVAL.md                 # 各优化方案 PPL/KLD 无损性验证与标准基准 (GSM8K/MMLU-Pro/HumanEval/NIAH) 跑分报告
 ├── start_lab_agent_desktop.command # Mac 一键启动服务器模型并打开 WebUI
 ├── open_lab_agent_desktop.command  # Mac 一键打开已运行的 WebUI
 ├── scripts/
@@ -32,6 +33,8 @@ local_agent/
 │   ├── bench_subagent_concurrency.py # 16 路最大 Subagent 并发吞吐与 TTFT 分布压测脚本
 │   ├── bench_p16.sh                # 16 槽统一 KV 池真并发对比脚本（开/关 DFlash-2）
 │   ├── bench_p4_p8.sh              # 4 路与 8 路 Subagent 并发缩放对比脚本
+│   ├── bench_quality.py            # GSM8K / MMLU-Pro / HumanEval / 32K NIAH 精度评测脚本
+│   ├── run_quality_suite.sh        # Stage A (PPL/KLD) + Stage B (6套配置端到端基准) 自动化评测套件
 │   └── gpu_reservation.py          # 可选显存预留工具
 ├── colab/
 │   └── run_muse_glimmer_colab.ipynb # Google Colab (L4/A100) 备用算力一键启动 Notebook
