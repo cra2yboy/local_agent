@@ -15,7 +15,8 @@ mkdir -p "$LOG_DIR"
 MODE="${1:-all}"
 GPU_ID="${CUDA_DEVICE:-4}"
 PORT="${LLAMA_PORT:-18080}"
-MIN_FREE_MIB="${MIN_FREE_MIB:-70000}"
+MIN_FREE_MIB="${MIN_FREE_MIB:-65000}"
+ALLOW_SHARED_GPU="${ALLOW_SHARED_GPU:-0}"
 NUMA_CPUS="${NUMA_CPUS:-28-55}"
 STAMP="$(date '+%Y%m%d-%H%M%S')"
 OUT_LOG="$LOG_DIR/bench_${MODE}_${STAMP}.log"
@@ -39,9 +40,13 @@ check_gpu_strict_idle() {
     used_mib=$(nvidia-smi --id="$GPU_ID" --query-gpu=memory.used --format=csv,noheader,nounits | tr -d ' ')
     log "GPU ${GPU_ID} 状态: used=${used_mib} MiB, free=${free_mib} MiB"
     if [[ -n "$procs" ]]; then
-        log "中止压测: GPU ${GPU_ID} 上仍有运行中的计算进程:"
+        if [[ "$ALLOW_SHARED_GPU" != "1" ]]; then
+            log "中止压测: GPU ${GPU_ID} 上仍有运行中的计算进程:"
+            log "$procs"
+            exit 1
+        fi
+        log "[注意] ALLOW_SHARED_GPU=1，GPU ${GPU_ID} 上存在其他进程（不触碰它们，仅作记录）:"
         log "$procs"
-        exit 1
     fi
     if (( free_mib < MIN_FREE_MIB )); then
         log "中止压测: GPU ${GPU_ID} 空闲显存不足 (${free_mib} MiB < ${MIN_FREE_MIB} MiB)"
@@ -123,6 +128,7 @@ run_server_case() {
     local parallel="$5"
     local ctx="$6"
     local kv_type="$7"
+    local extra_flags="${8:-}"
 
     if [[ ! -x "$server_bin" ]]; then
         log "[跳过] ${label}: 未找到 ${server_bin}"
@@ -131,7 +137,7 @@ run_server_case() {
 
     stop_server
     log ""
-    log "=== ${label} (bin=$(basename "$(dirname "$(dirname "$server_bin")")"), spec=${spec_type}, n_max=${nmax}, np=${parallel}, ctx=${ctx}, kv=${kv_type}) ==="
+    log "=== ${label} (bin=$(basename "$(dirname "$(dirname "$server_bin")")"), spec=${spec_type}, n_max=${nmax}, np=${parallel}, ctx=${ctx}, kv=${kv_type}, extra=${extra_flags:-none}) ==="
 
     local args=(
         --model "$MODEL_PATH"
@@ -159,6 +165,10 @@ run_server_case() {
             --spec-type "$spec_type"
             --spec-draft-n-max "$nmax"
         )
+    fi
+    if [[ -n "$extra_flags" ]]; then
+        # shellcheck disable=SC2206
+        args+=($extra_flags)
     fi
 
     local srv_log="$LOG_DIR/bench_srv_${label}_${STAMP}.log"
@@ -199,17 +209,18 @@ run_matrix() {
     run_server_case "orig_dflash_n7"    "${BIN_ORIG}/llama-server" "draft-dflash2" 7 1 262144 f16
     run_server_case "mmq_dflash_n7"     "${BIN_MMQ}/llama-server"  "draft-dflash2" 7 1 262144 f16
 
-    # 3. 扫 DFlash n_max 与 N-gram 级联（使用 MMQ，如不存在则回退 orig）
+    # 3. 扫 DFlash n_max、GPU 端草稿采样与 N-gram 级联（使用 MMQ，如不存在则回退 orig）
     local best_bin="${BIN_MMQ}/llama-server"
     [[ -x "$best_bin" ]] || best_bin="${BIN_ORIG}/llama-server"
-    run_server_case "dflash_n6"         "$best_bin" "draft-dflash2"                          6 1 262144 f16
-    run_server_case "dflash_n8"         "$best_bin" "draft-dflash2"                          8 1 262144 f16
-    run_server_case "dflash_n10"        "$best_bin" "draft-dflash2"                         10 1 262144 f16
-    run_server_case "dflash_ngram_n7"   "$best_bin" "draft-dflash2,ngram-mod,ngram-map-k4v"  7 1 262144 f16
+    run_server_case "dflash_n6"          "$best_bin" "draft-dflash2"                          6 1 262144 f16
+    run_server_case "dflash_n8"          "$best_bin" "draft-dflash2"                          8 1 262144 f16
+    run_server_case "dflash_n10"         "$best_bin" "draft-dflash2"                         10 1 262144 f16
+    run_server_case "dflash_n7_bksamp"   "$best_bin" "draft-dflash2"                          7 1 262144 f16 "--spec-draft-backend-sampling"
+    run_server_case "dflash_ngram_n7"    "$best_bin" "draft-dflash2,ngram-mod,ngram-map-k4v"  7 1 262144 f16 "--spec-draft-backend-sampling"
 
     # 4. KV Cache q8_0 量化与双人共用双槽位对比
-    run_server_case "dflash_n7_kvq8"    "$best_bin" "draft-dflash2" 7 1 262144 q8_0
-    run_server_case "slot2_128k_kvq8"   "$best_bin" "draft-dflash2" 7 2 131072 q8_0
+    run_server_case "dflash_n7_kvq8"     "$best_bin" "draft-dflash2" 7 1 262144 q8_0 "--spec-draft-backend-sampling"
+    run_server_case "slot2_128k_kvq8"    "$best_bin" "draft-dflash2" 7 2 131072 q8_0 "--spec-draft-backend-sampling"
 }
 
 check_gpu_strict_idle
