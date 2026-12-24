@@ -28,6 +28,8 @@ local_agent/
 ├── scripts/
 │   ├── benchmark.sh                # A100 吞吐与多槽位统一压测脚本
 │   └── gpu_reservation.py          # 可选显存预留工具
+├── colab/
+│   └── run_muse_glimmer_colab.ipynb # Google Colab (L4/A100) 备用算力一键启动 Notebook
 ├── tests/
 │   └── test_local_agent.py         # 核心运行时单元测试
 ├── models/                         # 本地模型权重（已加入 .gitignore）
@@ -63,3 +65,12 @@ python3 -m unittest discover -s local_agent/tests -v
 cd /mnt/data/xfh/local_agent
 ./scripts/benchmark.sh all
 ```
+
+### 4. Google Colab 备用算力（实验室 GPU 繁忙时使用）
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/cra2yboy/local_agent/blob/main/colab/run_muse_glimmer_colab.ipynb)
+
+直接使用仓库中的 [`colab/run_muse_glimmer_colab.ipynb`](colab/run_muse_glimmer_colab.ipynb) 在 **Colab L4 (24GB)** 或 **A100 (40GB/80GB)** 上一键拉起 `Muse-Glimmer-1.5-30B-Uncensored (Q4_K_M)` + `DFlash-2`：
+- **硬件自适应**：自动识别 L4 (`32K + KV q4_0`) / A100 40GB (`128K + KV q8_0`) / A100 80GB (`256K + KV q8_0`) 与 CUDA SM 架构。
+- **HF 直拉权重 + Drive 复用二进制**：18.8 GB 权重通过 `hf_transfer` 直接拉取到 Colab 本地 SSD（0 占 Drive 空间），仅在 Google Drive 缓存 ~50 MB 的 `llama-server` 编译产物，后续重开实例 2 秒复用。
+- **安全加密公网入口**：通过 `cloudflared` 暴露 HTTPS `trycloudflare.com` 端点并强制校验 `--api-key`，启动后自动打印可直接粘贴进 DSH 桌面端与任意设备的接入配置。
