@@ -4,7 +4,7 @@
 
 ## 演进路线
 
-1. **当前阶段（主力可用）**：在实验室 4 号 A100 启动 `llama-server`（端口 `18080`，模型别名 `Muse-Glimmer-1.5-30B`），通过 Mac 常驻自愈 SSH 隧道在任意地点使用 **自带 WebUI 或 DSH 桌面端**。
+1. **当前阶段（主力可用）**：在实验室 3 号 A100 启动 `llama-server`（端口 `18080`，模型别名 `Muse-Glimmer-1.5-30B`，8 槽 1M 统一 KV 池 / 单槽 512K / KV `q8_0` / DFlash2+N-gram），通过 Mac 常驻自愈 SSH 隧道在任意地点使用 **DSH 桌面端（4 档思考强度 `low/medium/high/xhigh`）或自带 WebUI**。
 2. **下一阶段（自研 WebUI）**：基于本仓库的 `local_agent` 运行时（工具调用、SQLite 会话、512K 主上下文裁剪、最高 8 路 256K 并发子代理）开发独立 WebUI（预留本地隧道端口 `18081`），逐步取代自带的 DSH 桌面端。
 
 ## 目录结构
@@ -49,7 +49,7 @@ local_agent/
 
 ## 快速开始
 
-### 1. 启动模型服务（实验室 4 号 A100 空闲时）
+### 1. 启动模型服务（实验室 3 号 A100）
 
 - **在 Mac 上一键启动并打开 WebUI**：运行 `start_lab_agent_desktop.command`（自动通过 ZeroTier/Tailscale 选路并在后台常驻隧道上打开 `http://127.0.0.1:18080`）。
 - **在实验室服务器手动启动**：
@@ -59,7 +59,8 @@ local_agent/
 - **DSH 桌面端连接参数**：
   - Base URL: `http://127.0.0.1:18080/v1`
   - Model Name: `Muse-Glimmer-1.5-30B`
-  - API Key: 留空（无需配置）
+  - 上下文窗口 / 思考档位：`524288` (512K) / 4 档 (`low`, `medium`, `high`, `xhigh`，默认 `high`)
+  - API Key: 任意占位字符串（如 `local`，服务端未开启鉴权）
 
 ### 2. 运行单元测试
 
@@ -68,18 +69,23 @@ cd /mnt/data/xfh
 python3 -m unittest discover -s local_agent/tests -v
 ```
 
-### 3. 运行吞吐压测（需等 4 号 A100 空闲）
+### 3. 运行吞吐与质量压测
 
 ```bash
 cd /mnt/data/xfh/local_agent
 ./scripts/benchmark.sh all
+./scripts/run_quality_suite.sh
 ```
 
 ### 4. Google Colab 备用算力（实验室 GPU 繁忙时使用）
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/cra2yboy/local_agent/blob/main/colab/run_muse_glimmer_colab.ipynb)
 
-直接使用仓库中的 [`colab/run_muse_glimmer_colab.ipynb`](colab/run_muse_glimmer_colab.ipynb) 在 **Colab L4 (24GB)** 或 **A100 (40GB/80GB)** 上一键拉起 `Muse-Glimmer-1.5-30B-Uncensored (Q4_K_M)` + `DFlash-2`：
-- **硬件自适应**：自动识别 L4 (`32K + KV q4_0`) / A100 40GB (`128K + KV q8_0`) / A100 80GB (`256K + KV q8_0`) 与 CUDA SM 架构。
+直接使用仓库中的 [`colab/run_muse_glimmer_colab.ipynb`](colab/run_muse_glimmer_colab.ipynb) 在 **Colab L4 (24GB)** 或 **A100 (40GB/80GB)** 上一键拉起与实验室最新优化完全对齐的 `Muse-Glimmer-1.5-30B-Uncensored (Q4_K_M)` + `DFlash-2/N-gram`：
+- **全档位无损 KV `q8_0` + MMQ + 统一 KV 池硬件自适应**：
+  - **L4 24GB**：单槽 **64K** + 无损 KV `q8_0`（已废弃有损 `q4_0`，~19.3 GiB）
+  - **A100 40GB**：**4 槽 512K 统一 KV 池（单槽 256K）** + 无损 KV `q8_0`（~22.9 GiB）
+  - **A100/H100 80GB**：**8 槽 1M 统一 KV 池（单槽 512K）** + 无损 KV `q8_0`（~27.8 GiB，与实验室生产 100% 一致）
+- **DFlash-2 + N-gram 级联投机解码默认开启**：`draft-dflash2,ngram-mod,ngram-map-k4v` (`n_max=7`) + `--spec-draft-backend-sampling`。
 - **HF 直拉权重 + Drive 复用二进制**：18.8 GB 权重通过 `hf_transfer` 直接拉取到 Colab 本地 SSD（0 占 Drive 空间），仅在 Google Drive 缓存 ~50 MB 的 `llama-server` 编译产物，后续重开实例 2 秒复用。
-- **安全加密公网入口**：通过 `cloudflared` 暴露 HTTPS `trycloudflare.com` 端点并强制校验 `--api-key`，启动后自动打印可直接粘贴进 DSH 桌面端与任意设备的接入配置。
+- **安全加密公网入口 + DSH 4 档思考片段**：通过 `cloudflared` 暴露 HTTPS `trycloudflare.com` 端点并强制校验 `--api-key`，启动后自动打印可直接粘贴进 DSH 桌面端的 4 档思考（`low / medium / high / xhigh`）配置。
