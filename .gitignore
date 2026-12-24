@@ -7,7 +7,9 @@ models/
 *.pth
 *.whl
 
-# 运行日志与会话数据库
+# 运行日志、密钥与会话数据库
+.api_key
+.api_keys
 logs/
 *.log
 *.sqlite3

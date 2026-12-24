@@ -56,11 +56,11 @@ local_agent/
   ```bash
   /mnt/data/xfh/local_agent/start_desktop.sh
   ```
-- **DSH 桌面端连接参数**：
-  - Base URL: `http://127.0.0.1:18080/v1`
+- **DSH 桌面端 / `pi` 连接参数**：
+  - Base URL: `http://127.0.0.1:18080/v1`（本机隧道）或 ZeroTier 转发地址 `http://10.249.169.157:18080/v1`
   - Model Name: `Muse-Glimmer-1.5-30B`
   - 上下文窗口 / 思考档位：`524288` (512K) / 4 档 (`low`, `medium`, `high`, `xhigh`，默认 `high`)
-  - API Key: 任意占位字符串（如 `local`，服务端未开启鉴权）
+  - API Key: 由服务端 `.api_keys`（`--api-key-file`，已加入 `.gitignore`，支持一人一 Key 独立吊销）统一鉴权
 
 ### 2. 运行单元测试
 

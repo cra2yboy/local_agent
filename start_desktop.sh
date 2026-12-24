@@ -78,6 +78,21 @@ if (( PARALLEL_SLOTS <= 1 )); then
     KV_POOL_ARGS=(--kv-unified-per-slot "$PER_SLOT_CONTEXT_TOKENS")
 fi
 
+# API Key 鉴权（优先使用 --api-key-file，避免在多用户服务器 ps 命令行暴露密钥）
+API_KEY_FILE="${LLAMA_API_KEY_FILE:-$PROJECT_ROOT/.api_keys}"
+AUTH_ARGS=()
+AUTH_DESC="关闭"
+if [[ "${DISABLE_API_KEY:-0}" != "1" ]]; then
+    if [[ -n "${LLAMA_API_KEY:-}" ]]; then
+        AUTH_ARGS=(--api-key "$LLAMA_API_KEY")
+        AUTH_DESC="已开启 (env LLAMA_API_KEY)"
+    elif [[ -f "$API_KEY_FILE" ]] && grep -qE '^[[:space:]]*[^#[:space:]]' "$API_KEY_FILE"; then
+        KEY_COUNT="$(grep -cE '^[[:space:]]*[^#[:space:]]' "$API_KEY_FILE")"
+        AUTH_ARGS=(--api-key-file "$API_KEY_FILE")
+        AUTH_DESC="已开启 (${API_KEY_FILE}, 共 ${KEY_COUNT} 个 Key)"
+    fi
+fi
+
 cat <<INFO
 ========================================
 llama-server WebUI / OpenAI API 即将启动
@@ -85,6 +100,7 @@ llama-server WebUI / OpenAI API 即将启动
   监听地址:     http://127.0.0.1:${PORT}
   OpenAI API:   http://127.0.0.1:${PORT}/v1
   模型别名:     ${MODEL_ALIAS}
+  API 鉴权:     ${AUTH_DESC}
   物理 GPU:     ${CUDA_VISIBLE_DEVICES} (NUMA CPUs: ${NUMA_CPUS})
   统一 KV 池:   ${POOL_CONTEXT_TOKENS} tokens | 单槽上限: ${PER_SLOT_CONTEXT_TOKENS} tokens
   并发槽位:     ${PARALLEL_SLOTS} | KV Cache: ${KV_TYPE} | FlashAttn: ${FLASH_ATTN}
@@ -98,6 +114,7 @@ CMD=(
     --alias "$MODEL_ALIAS"
     --host 127.0.0.1
     --port "$PORT"
+    "${AUTH_ARGS[@]}"
     --ctx-size "$POOL_CONTEXT_TOKENS"
     --parallel "$PARALLEL_SLOTS"
     "${KV_POOL_ARGS[@]}"
@@ -113,7 +130,7 @@ CMD=(
     "${DRAFT_ARGS[@]}"
 )
 
-# 仅绑定本机 127.0.0.1，通过 Mac SSH 隧道访问，不暴露到校园网或公网（不设 API key，供两人共用）。
+# 仅绑定本机 127.0.0.1，通过安全 SSH 隧道 / ZeroTier 转发访问，不直接暴露到校园网或公网。
 if [[ -n "$NUMA_CPUS" ]] && command -v taskset >/dev/null 2>&1; then
     exec taskset -c "$NUMA_CPUS" "${CMD[@]}"
 else
