@@ -31,6 +31,7 @@ local_agent/
 │   ├── bench_ttft_cache.py         # 冷预填充 TTFT / KV 缓存命中 TTFT / TPOT 指标脚本
 │   ├── bench_subagent_concurrency.py # 16 路最大 Subagent 并发吞吐与 TTFT 分布压测脚本
 │   ├── bench_p16.sh                # 16 槽统一 KV 池真并发对比脚本（开/关 DFlash-2）
+│   ├── bench_p4_p8.sh              # 4 路与 8 路 Subagent 并发缩放对比脚本
 │   └── gpu_reservation.py          # 可选显存预留工具
 ├── colab/
 │   └── run_muse_glimmer_colab.ipynb # Google Colab (L4/A100) 备用算力一键启动 Notebook
