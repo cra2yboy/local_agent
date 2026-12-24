@@ -22,11 +22,13 @@ local_agent/
 ├── tools/
 │   ├── filesystem.py               # 工作目录内 list_dir / search_text / read_file / write_file
 │   └── shell.py                    # 强制确认的 shell 命令工具
-├── start_desktop.sh                # 实验室服务器 llama-server 启动脚本 (GPU 4, :18080)
+├── start_desktop.sh                # 实验室服务器 llama-server 启动脚本 (默认 GPU 3, :18080, MMQ + DFlash2/N-gram + FA + KV q8_0)
+├── THROUGHPUT_STATUS.md            # A100 80GB 实测吞吐对比与线上固化配置记录
 ├── start_lab_agent_desktop.command # Mac 一键启动服务器模型并打开 WebUI
 ├── open_lab_agent_desktop.command  # Mac 一键打开已运行的 WebUI
 ├── scripts/
 │   ├── benchmark.sh                # A100 吞吐与多槽位统一压测脚本
+│   ├── bench_ttft_cache.py         # 冷预填充 TTFT / KV 缓存命中 TTFT / TPOT 指标脚本
 │   └── gpu_reservation.py          # 可选显存预留工具
 ├── colab/
 │   └── run_muse_glimmer_colab.ipynb # Google Colab (L4/A100) 备用算力一键启动 Notebook
