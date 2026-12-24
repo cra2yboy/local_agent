@@ -22,7 +22,7 @@ local_agent/
 ├── tools/
 │   ├── filesystem.py               # 工作目录内 list_dir / search_text / read_file / write_file
 │   └── shell.py                    # 强制确认的 shell 命令工具
-├── start_desktop.sh                # 实验室服务器 llama-server 启动脚本 (GPU 3, :18080, MMQ + DFlash2/N-gram + FA + KV q8_0 + 8槽1M池/单槽512K)
+├── start_desktop.sh                # 实验室服务器 llama-server 启动脚本 (GPU 3, :18080, MMQ + DFlash2/N-gram + FA + KV q8_0 + 8槽1M池/单槽512K + 32G RAM/12G 硬盘持久化缓存 + sim=0.35)
 ├── THROUGHPUT_STATUS.md            # A100 80GB 实测吞吐、首字延迟与并发缩放记录
 ├── QUALITY_EVAL.md                 # 各优化方案 PPL/KLD 无损性验证与标准基准 (GSM8K/MMLU-Pro/HumanEval/NIAH) 跑分报告
 ├── start_lab_agent_desktop.command # Mac 一键启动服务器模型并打开 WebUI
