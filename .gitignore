@@ -1,0 +1,26 @@
+# 模型权重与大文件（严禁提交到 Git）
+models/
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.whl
+
+# 运行日志与会话数据库
+logs/
+*.log
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+
+# Python / 系统临时文件
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+*.bak

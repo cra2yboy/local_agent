@@ -1,0 +1,65 @@
+# local_agent
+
+基于实验室 NVIDIA A100 80GB 与 `llama.cpp` 运行 **Muse-Glimmer-1.5-30B（Q4_K_M GGUF + DFlash2）** 的本地 Agent 运行时项目。
+
+## 演进路线
+
+1. **当前阶段（主力可用）**：在实验室 4 号 A100 启动 `llama-server`（端口 `18080`，模型别名 `Muse-Glimmer-1.5-30B`），通过 Mac 常驻自愈 SSH 隧道在任意地点使用 **自带 WebUI 或 DSH 桌面端**。
+2. **下一阶段（自研 WebUI）**：基于本仓库的 `local_agent` 运行时（工具调用、SQLite 会话、256K 上下文裁剪、受限并发子代理）开发独立 WebUI（预留本地隧道端口 `18081`），逐步取代自带的 DSH 桌面端。
+
+## 目录结构
+
+```text
+local_agent/
+├── api.py                          # CLI 入口（后续复用核心构建 WebUI 后端）
+├── agent_loop.py                   # 异步非阻塞 Agent 主循环
+├── llm_client.py                   # llama-server OpenAI 兼容流式客户端（含 reasoning_content）
+├── context_manager.py              # 256K 中英文混合估算 + 工具调用原子裁剪
+├── session_store.py                # SQLite (WAL 模式) 会话与事件存储
+├── subagent_manager.py             # 受限并发子代理调度器
+├── tool_registry.py                # 工具注册、校验与高风险确认机制
+├── models.py                       # 统一消息、工具调用与事件数据结构
+├── tools/
+│   ├── filesystem.py               # 工作目录内 list_dir / search_text / read_file / write_file
+│   └── shell.py                    # 强制确认的 shell 命令工具
+├── start_desktop.sh                # 实验室服务器 llama-server 启动脚本 (GPU 4, :18080)
+├── start_lab_agent_desktop.command # Mac 一键启动服务器模型并打开 WebUI
+├── open_lab_agent_desktop.command  # Mac 一键打开已运行的 WebUI
+├── scripts/
+│   ├── benchmark.sh                # A100 吞吐与多槽位统一压测脚本
+│   └── gpu_reservation.py          # 可选显存预留工具
+├── tests/
+│   └── test_local_agent.py         # 核心运行时单元测试
+├── models/                         # 本地模型权重（已加入 .gitignore）
+│   ├── Muse-Glimmer-1.5-30B.gguf
+│   └── dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+└── logs/                           # 运行与压测日志（已加入 .gitignore）
+```
+
+## 快速开始
+
+### 1. 启动模型服务（实验室 4 号 A100 空闲时）
+
+- **在 Mac 上一键启动并打开 WebUI**：运行 `start_lab_agent_desktop.command`（自动通过 ZeroTier/Tailscale 选路并在后台常驻隧道上打开 `http://127.0.0.1:18080`）。
+- **在实验室服务器手动启动**：
+  ```bash
+  /mnt/data/xfh/local_agent/start_desktop.sh
+  ```
+- **DSH 桌面端连接参数**：
+  - Base URL: `http://127.0.0.1:18080/v1`
+  - Model Name: `Muse-Glimmer-1.5-30B`
+  - API Key: 留空（无需配置）
+
+### 2. 运行单元测试
+
+```bash
+cd /mnt/data/xfh
+python3 -m unittest discover -s local_agent/tests -v
+```
+
+### 3. 运行吞吐压测（需等 4 号 A100 空闲）
+
+```bash
+cd /mnt/data/xfh/local_agent
+./scripts/benchmark.sh all
+```
