@@ -48,16 +48,21 @@ def tokenize_len(base_url: str, text: str) -> int:
 
 def build_prefix_of_tokens(base_url: str, target_tokens: int) -> str:
     salt = f"SessionNonce-{uuid.uuid4().hex[:12]}\n"
-    unit_tokens = max(1, tokenize_len(base_url, BASE_PARAGRAPH))
-    repeats = max(1, (target_tokens - 32) // unit_tokens)
-    chunks = [salt]
-    for idx in range(repeats):
-        chunks.append(f"[Block {idx:04d}] {BASE_PARAGRAPH}")
+    sample_block = f"[Block 0000] {BASE_PARAGRAPH}"
+    unit_tokens = max(1, tokenize_len(base_url, sample_block))
+    repeats = max(1, int((target_tokens - 32) / unit_tokens))
+    chunks = [salt] + [f"[Block {idx:05d}] {BASE_PARAGRAPH}" for idx in range(repeats)]
     text = "".join(chunks)
     cur = tokenize_len(base_url, text)
-    while cur < target_tokens - 16:
-        idx = len(chunks)
-        chunks.append(f"[Block {idx:04d}] {BASE_PARAGRAPH}")
+    if cur < target_tokens - 64:
+        extra = max(1, int((target_tokens - cur) / unit_tokens))
+        base_idx = len(chunks) - 1
+        chunks.extend(f"[Block {base_idx + i:05d}] {BASE_PARAGRAPH}" for i in range(extra))
+        text = "".join(chunks)
+        cur = tokenize_len(base_url, text)
+    while cur > target_tokens + 64 and len(chunks) > 2:
+        drop = max(1, int((cur - target_tokens) / unit_tokens))
+        chunks = chunks[:-drop] if drop < len(chunks) - 1 else chunks[:2]
         text = "".join(chunks)
         cur = tokenize_len(base_url, text)
     return text
@@ -68,7 +73,7 @@ def stream_completion(
     prompt: str,
     n_predict: int,
     cache_prompt: bool,
-    timeout: float = 300.0,
+    timeout: float = 900.0,
 ) -> dict:
     payload = {
         "prompt": prompt,
