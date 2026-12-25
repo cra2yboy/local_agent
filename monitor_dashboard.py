@@ -1497,8 +1497,9 @@ button, select, input {
 button:hover, select:hover { border-color: var(--accent); }
 button.active { background: rgba(56,189,248,.16); border-color: var(--accent); color: #fff; }
 .wrap { max-width: 1560px; margin: 0 auto; padding: 14px 18px 40px; }
-.kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
-@media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+.kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+@media (max-width: 1200px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 760px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
 .card {
   background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
 }
@@ -1830,36 +1831,41 @@ function renderHeaderAndKpi() {
   }
 
   const list = filteredConvs();
-  let unc = 0, cr = 0, cw = 0, out = 0, cost = 0, subs = 0;
+  let unc = 0, cr = 0, cw = 0, out = 0, cost = 0, subs = 0, credits = 0;
   for (const c of list) {
     unc += c.combined.uncached_in; cr += c.combined.cache_read; cw += c.combined.cache_write; out += c.combined.output;
-    cost += convCostUsd(c); subs += c.subagent_count;
+    cost += convCostUsd(c); subs += c.subagent_count; credits += (c.combined.wb_credits || 0);
   }
   const totIn = unc + cr + cw;
   const hit = totIn > 0 ? (cr / totIn * 100).toFixed(1) : '0.0';
   document.getElementById('kpiGrid').innerHTML = `
     <div class="card">
       <div class="kpi-label">会话 / 子代理总数</div>
-      <div class="kpi-val">${list.length} <span style="font-size:13px;color:var(--purple)">+${subs} 子代理</span></div>
-      <div class="kpi-sub">WorkBuddy: ${DATA.summary.workbuddy_conversations} | DSH: ${DATA.summary.dsh_conversations}</div>
+      <div class="kpi-val">${list.length} <span style="font-size:13px;color:var(--purple)">+${subs} 子</span></div>
+      <div class="kpi-sub">WB: ${DATA.summary.workbuddy_conversations} · DSH: ${DATA.summary.dsh_conversations}</div>
     </div>
     <div class="card">
-      <div class="kpi-label">总 Token 消耗（含子代理）</div>
-      <div class="kpi-val">${fmtNum(totIn + out)}</div>
-      <div class="kpi-sub mono">新输入 ${fmtNum(unc)} · 缓存 ${fmtNum(cr)} · 输出 ${fmtNum(out)}</div>
+      <div class="kpi-label">新增输入 Token（未命中）</div>
+      <div class="kpi-val" style="color:var(--accent)">${fmtNum(unc)}</div>
+      <div class="kpi-sub mono">总输入 ${fmtNum(totIn)}</div>
     </div>
     <div class="card">
-      <div class="kpi-label">综合 KV 缓存命中率</div>
-      <div class="kpi-val ${hitClass(parseFloat(hit))}">${hit}%</div>
-      <div class="kpi-sub">已省去 ${fmtNum(cr)} token 重复预填充</div>
+      <div class="kpi-label">缓存命中 Token（Cache Read）</div>
+      <div class="kpi-val ${hitClass(parseFloat(hit))}">${fmtNum(cr)}</div>
+      <div class="kpi-sub mono">命中率 <b class="${hitClass(parseFloat(hit))}">${hit}%</b></div>
     </div>
     <div class="card">
-      <div class="kpi-label">等值 API 费用（本地节省）</div>
+      <div class="kpi-label">输出 Token（含推理）</div>
+      <div class="kpi-val" style="color:var(--purple)">${fmtNum(out)}</div>
+      <div class="kpi-sub mono">全口径总计 ${fmtNum(totIn + out)}</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">API 参考费用 / Credits</div>
       <div class="kpi-val good">${fmtCost(cost)}</div>
-      <div class="kpi-sub mono">按 $${customGlimmerPrice.in}/$${customGlimmerPrice.cache_read}/$${customGlimmerPrice.out} per M</div>
+      <div class="kpi-sub mono">${credits > 0 ? 'WB实耗 ' + credits.toFixed(2) + ' Cr' : '本地部署省钱折算'}</div>
     </div>
     <div class="card">
-      <div class="kpi-label">A100 近期均速 / 草稿接受率</div>
+      <div class="kpi-label">A100 均速 / 草稿接受率</div>
       <div class="kpi-val">${lv.server_avg_tps != null ? lv.server_avg_tps + ' t/s' : '-'}</div>
       <div class="kpi-sub mono">草稿接受率: ${lv.server_draft_acc != null ? lv.server_draft_acc + '%' : '-'}</div>
     </div>
@@ -1890,9 +1896,14 @@ function renderList() {
           <span class="mono">${esc(c.model)}${c.reasoning_effort ? ' · ' + esc(c.reasoning_effort) : ''}</span>
           <span class="mono">${c.combined.steps_count} 步</span>
         </div>
+        <div class="conv-meta" style="margin-top:4px;font-family:var(--mono);font-size:10.5px">
+          <span style="color:var(--accent)" title="新增未命中输入">新入 ${fmtNum(c.combined.uncached_in)}</span>
+          <span class="${hitClass(c.combined.cache_hit_pct)}" title="缓存命中读取">缓存 ${fmtNum(c.combined.cache_read)} (${c.combined.cache_hit_pct.toFixed(1)}%)</span>
+          <span style="color:var(--purple)" title="输出含推理">输出 ${fmtNum(c.combined.output)}</span>
+        </div>
         <div class="conv-nums">
-          <span title="总Token">${fmtNum(c.combined.total_tokens)}</span>
-          <span class="${hitClass(c.combined.cache_hit_pct)}" title="缓存命中">${c.combined.cache_hit_pct.toFixed(1)}%</span>
+          <span title="全口径总Token">总 ${fmtNum(c.combined.total_tokens)}</span>
+          <span title="平均首字延迟">${c.combined.avg_ttft_ms != null ? Math.round(c.combined.avg_ttft_ms) + 'ms' : '-'}</span>
           <span title="纯解码均速">${c.combined.avg_tps != null ? c.combined.avg_tps + 't/s' : '-'}</span>
           <span class="good" title="等值API费用">${fmtCost(cost)}</span>
         </div>
@@ -2024,10 +2035,46 @@ async function loadDetail() {
       </div>
 
       <div class="mini-grid">
-        <div class="mini"><div class="l">${comb ? '总 Token（主+子代理）' : '本对话总 Token'}</div><div class="v">${fmtNum(comb ? comb.total_tokens : d.total_tokens)}</div><div class="kpi-sub mono">主 ${fmtNum(d.total_tokens)}${comb ? ' / 子 ' + fmtNum(comb.sub_total_tokens) : ''}</div></div>
-        <div class="mini"><div class="l">${(comb ? comb.wb_credits : d.wb_credits) > 0 ? 'API 折算 / WorkBuddy Credits' : '等值 API 费用（本地节省）'}</div><div class="v good">${fmtCost(combCost)}</div><div class="kpi-sub mono">${(comb ? comb.wb_credits : d.wb_credits) > 0 ? ((comb ? comb.wb_credits : d.wb_credits).toFixed(2) + ' Credits · 主 ' + fmtCost(selfCost)) : ('主 ' + fmtCost(selfCost) + (comb ? ' / 子 ' + fmtCost(combCost - selfCost) : ''))}</div></div>
-        <div class="mini"><div class="l">缓存命中率 / 峰值上下文</div><div class="v ${hitClass(comb ? comb.cache_hit_pct : d.cache_hit_pct)}">${(comb ? comb.cache_hit_pct : d.cache_hit_pct).toFixed(2)}%</div><div class="kpi-sub mono">峰值 ${fmtNum(d.max_ctx)} tok</div></div>
-        <div class="mini"><div class="l">纯解码均速 / 平均首字 TTFT</div><div class="v">${d.avg_tps != null ? d.avg_tps + ' t/s' : '-'}</div><div class="kpi-sub mono">TTFT ${d.avg_ttft_ms != null ? Math.round(d.avg_ttft_ms) + 'ms' : '-'} · 模型 ${fmtDur(d.llm_ms)}</div></div>
+        <div class="mini">
+          <div class="l">新增输入 Token（未命中）</div>
+          <div class="v" style="color:var(--accent)">${fmtExact(comb ? comb.uncached_in : d.uncached_in)}</div>
+          <div class="kpi-sub mono">${comb && comb.sub_total_tokens > 0 ? ('主 ' + fmtNum(d.uncached_in) + ' / 子 ' + fmtNum(comb.uncached_in - d.uncached_in)) : ('占总输入 ' + (((comb ? comb.uncached_in : d.uncached_in) / Math.max(1, (comb ? (comb.uncached_in + comb.cache_read + comb.cache_write) : (d.uncached_in + d.cache_read + d.cache_write)))) * 100).toFixed(1) + '%')}</div>
+        </div>
+        <div class="mini">
+          <div class="l">缓存命中 Token（Cache Read）</div>
+          <div class="v ${hitClass(comb ? comb.cache_hit_pct : d.cache_hit_pct)}">${fmtExact(comb ? comb.cache_read : d.cache_read)}</div>
+          <div class="kpi-sub mono">命中率 <b class="${hitClass(comb ? comb.cache_hit_pct : d.cache_hit_pct)}">${(comb ? comb.cache_hit_pct : d.cache_hit_pct).toFixed(2)}%</b>${comb && comb.sub_total_tokens > 0 ? (' · 主 ' + fmtNum(d.cache_read)) : ''}</div>
+        </div>
+        <div class="mini">
+          <div class="l">输出 Token（Output 含推理）</div>
+          <div class="v" style="color:var(--purple)">${fmtExact(comb ? comb.output : d.output)}</div>
+          <div class="kpi-sub mono">${comb && comb.sub_total_tokens > 0 ? ('主 ' + fmtNum(d.output) + ' / 子 ' + fmtNum(comb.sub_output)) : ('每步均出 ' + (d.steps_count ? Math.round(d.output / d.steps_count) : 0) + ' tok')}</div>
+        </div>
+        <div class="mini">
+          <div class="l">${comb ? '全口径总 Token（主+子）' : '本对话总 Token'}</div>
+          <div class="v">${fmtExact(comb ? comb.total_tokens : d.total_tokens)}</div>
+          <div class="kpi-sub mono">总输入 ${fmtNum(comb ? (comb.uncached_in + comb.cache_read + comb.cache_write) : (d.uncached_in + d.cache_read + d.cache_write))} · 峰值 ${fmtNum(d.max_ctx)}</div>
+        </div>
+        <div class="mini">
+          <div class="l">纯解码均速 (TPS)</div>
+          <div class="v">${(comb ? comb.avg_tps : d.avg_tps) != null ? (comb ? comb.avg_tps : d.avg_tps) + ' t/s' : '-'}</div>
+          <div class="kpi-sub mono">主 ${d.avg_tps != null ? d.avg_tps + ' t/s' : '-'} · 模型 ${fmtDur(comb ? comb.llm_ms : d.llm_ms)}</div>
+        </div>
+        <div class="mini">
+          <div class="l">平均首字延迟 (TTFT)</div>
+          <div class="v">${(comb ? comb.avg_ttft_ms : d.avg_ttft_ms) != null ? Math.round(comb ? comb.avg_ttft_ms : d.avg_ttft_ms) + ' ms' : '-'}</div>
+          <div class="kpi-sub mono">工具耗时 ${fmtDur(d.tool_ms)} · 墙钟 ${fmtDur(d.wall_ms)}</div>
+        </div>
+        <div class="mini">
+          <div class="l">${(comb ? comb.wb_credits : d.wb_credits) > 0 ? 'API 折算 / WorkBuddy Credits' : '等值 API 费用（本地节省）'}</div>
+          <div class="v good">${fmtCost(combCost)}</div>
+          <div class="kpi-sub mono">${(comb ? comb.wb_credits : d.wb_credits) > 0 ? ((comb ? comb.wb_credits : d.wb_credits).toFixed(2) + ' Credits · 主 ' + fmtCost(selfCost)) : ('主 ' + fmtCost(selfCost) + (comb ? ' / 子 ' + fmtCost(combCost - selfCost) : ''))}</div>
+        </div>
+        <div class="mini">
+          <div class="l">总步数 / 工具调用</div>
+          <div class="v">${comb ? comb.steps_count : d.steps_count} 步</div>
+          <div class="kpi-sub mono">工具调用 ${comb ? (comb.tools_total ?? 0) : Object.values(d.tools_count || {}).reduce((a,b)=>a+b, 0)} 次${comb && rootObj.subagent_count ? (' · ' + rootObj.subagent_count + ' 子代理') : ''}</div>
+        </div>
       </div>
 
       ${toolTags ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px">${toolTags}</div>` : ''}
@@ -2036,7 +2083,7 @@ async function loadDetail() {
 
       <div class="section-title">
         <span>逐步骤 Token / 缓存 / TPS 明细（共 ${d.steps.length} 步）</span>
-        <span class="mono" style="font-size:11px;color:var(--muted)">最新在下方 · 匹配到服务端日志时优先展示实测 TPS & 草稿率</span>
+        <span class="mono" style="font-size:11px;color:var(--muted)">最新在上方 · 匹配到服务端日志时优先展示实测 TPS & 草稿率</span>
       </div>
       <div class="table-wrap" style="max-height:420px">
         <table>
@@ -2105,10 +2152,12 @@ function renderCompare() {
     ['客户端 / 模型', `${A.client.toUpperCase()} · ${A.model}`, `${B.client.toUpperCase()} · ${B.model}`],
     ['总步数 / 工具调用总次数', `${A.combined.steps_count} 步 / ${A.combined.tools_total ?? '-'} 次`, `${B.combined.steps_count} 步 / ${B.combined.tools_total ?? '-'} 次`],
     ['派生子代理数', `${A.subagent_count} 个`, `${B.subagent_count} 个`],
-    ['总 Token（主+子代理）', fmtExact(A.combined.total_tokens), fmtExact(B.combined.total_tokens)],
-    ['未命中新增输入', fmtExact(A.combined.uncached_in), fmtExact(B.combined.uncached_in)],
+    ['总 Token（输入 + 输出）', fmtExact(A.combined.total_tokens), fmtExact(B.combined.total_tokens)],
+    ['总输入 Token（新输入 + 缓存命中）', fmtExact(A.combined.uncached_in + A.combined.cache_read + A.combined.cache_write), fmtExact(B.combined.uncached_in + B.combined.cache_read + B.combined.cache_write)],
+    ['新增输入 Token（未命中）', fmtExact(A.combined.uncached_in), fmtExact(B.combined.uncached_in)],
+    ['缓存命中 Token（Cache Read）', fmtExact(A.combined.cache_read), fmtExact(B.combined.cache_read)],
     ['KV 缓存命中率', A.combined.cache_hit_pct.toFixed(2) + '%', B.combined.cache_hit_pct.toFixed(2) + '%'],
-    ['总输出 Token（含推理）', fmtExact(A.combined.output), fmtExact(B.combined.output)],
+    ['输出 Token（Output 含推理）', fmtExact(A.combined.output), fmtExact(B.combined.output)],
     ['峰值单步上下文', fmtExact(A.max_ctx), fmtExact(B.max_ctx)],
     ['平均首字延迟 (TTFT)', A.combined.avg_ttft_ms != null ? Math.round(A.combined.avg_ttft_ms) + ' ms' : '-', B.combined.avg_ttft_ms != null ? Math.round(B.combined.avg_ttft_ms) + ' ms' : '-'],
     ['纯解码均速 (TPS)', A.combined.avg_tps ? A.combined.avg_tps + ' t/s' : '-', B.combined.avg_tps ? B.combined.avg_tps + ' t/s' : '-'],
