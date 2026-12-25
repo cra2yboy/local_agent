@@ -786,6 +786,9 @@ def _parse_wb_jsonl(
             sub_label = str(o.get("agentName") or o.get("subagentType") or o.get("description") or sub_label)[:80]
 
         tp = str(o.get("type") or o.get("role") or "")
+        if tp == "ai-title" and o.get("aiTitle") and not title:
+            title = str(o["aiTitle"])
+            continue
         pd = o.get("providerData") if isinstance(o.get("providerData"), dict) else {}
         if pd.get("model"):
             model = str(pd["model"]).removeprefix("custom-local:").removeprefix("custom:")
@@ -827,7 +830,7 @@ def _parse_wb_jsonl(
 
         # 4. Message records (WorkBuddy type=="message" with role user/assistant, OR Claude-style type=="user"/"assistant")
         msg = o.get("message") if isinstance(o.get("message"), dict) else o
-        role = str(msg.get("role") or tp)
+        role = str(o.get("role") or msg.get("role") or tp)
 
         if role == "user" or tp == "user":
             if ts:
