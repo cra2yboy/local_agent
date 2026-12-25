@@ -149,28 +149,42 @@ def _normalize_usage(u: dict[str, Any]) -> tuple[int, int, int, int]:
                 return max(0, int(v))
         return None
 
-    details = u.get("prompt_tokens_details") or u.get("inputTokensDetails") or {}
-    if not isinstance(details, dict):
-        details = {}
+    def all_nums(keys: list[str]) -> list[int]:
+        vals: list[int] = []
+        for k in keys:
+            v = u.get(k)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                vals.append(max(0, int(v)))
+        return vals
 
-    cache_read = first_num([
+    def detail_cached(obj: Any) -> int:
+        if isinstance(obj, dict):
+            v = obj.get("cached_tokens") or obj.get("cachedTokens")
+            return max(0, int(v)) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+        if isinstance(obj, list):
+            return sum(detail_cached(x) for x in obj)
+        return 0
+
+    cr_candidates = all_nums([
         "cacheReadTokens",
         "cache_read_input_tokens",
         "cached_read_tokens",
         "prompt_cache_hit_tokens",
         "cacheRead",
+        "cached_tokens",
     ])
-    if cache_read is None:
-        v = details.get("cached_tokens") or details.get("cachedTokens")
-        cache_read = max(0, int(v)) if isinstance(v, (int, float)) else 0
+    cr_candidates.append(detail_cached(u.get("prompt_tokens_details")))
+    cr_candidates.append(detail_cached(u.get("inputTokensDetails")))
+    cache_read = max(cr_candidates) if cr_candidates else 0
 
-    cache_write = first_num([
+    cw_candidates = all_nums([
         "cacheWriteTokens",
         "cache_creation_input_tokens",
         "cached_write_tokens",
         "prompt_cache_write_tokens",
         "cacheWrite",
-    ]) or 0
+    ])
+    cache_write = max(cw_candidates) if cw_candidates else 0
     output = first_num(["outputTokens", "output_tokens", "completion_tokens", "output"]) or 0
 
     # OpenAI / Hy4 / WorkBuddy rawUsage puts total prompt (incl. cache) in prompt_tokens;
